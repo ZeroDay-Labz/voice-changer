@@ -3,6 +3,14 @@
 All notable changes to Voice Changer are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- **`voice-changer toggle` and the other remote commands work on desktops that have
+  neither a tray nor the global shortcuts portal.** There the program gave up its D-Bus
+  name right after starting: those commands said that no instance was running, and a
+  second launch started another instance instead of showing the window.
+
 ## [0.6.2] - 2026-11-18
 
 ### Added

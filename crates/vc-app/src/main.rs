@@ -470,11 +470,11 @@ fn main() -> Result<()> {
             // Elsewhere the tray and the shortcuts live with the window
             // (see `desktop.rs`).
             #[cfg(not(target_os = "linux"))]
-            {
-                let _ = (hotkey, mute_hotkey, start_hidden);
-                while !shared.quit.load(Ordering::SeqCst) {
-                    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-                }
+            let _ = (hotkey, mute_hotkey, start_hidden);
+            // With neither a tray host nor the shortcuts portal both tasks end
+            // at once. Dropping `_conn` would end D-Bus control, so wait for quit.
+            while !shared.quit.load(Ordering::SeqCst) {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             }
         })
     };

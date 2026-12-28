@@ -97,7 +97,8 @@ jobs:
           sudo apt-get install -y libpipewire-0.3-dev libclang-dev pkg-config \
             libxkbcommon-dev libwayland-dev libasound2-dev \
             pipewire pipewire-pulse pipewire-audio-client-libraries wireplumber \
-            pulseaudio-utils dbus-x11 python3-numpy
+            pulseaudio-utils dbus-x11 python3-numpy \
+            xvfb libxkbcommon-x11-0 libxcursor1 libxi6 libx11-xcb1
       - uses: Swatinem/rust-cache@v2
       - run: cargo build -p vc-app --no-default-features --features ai
       - name: Private PipeWire session, run the app, record its microphone, judge

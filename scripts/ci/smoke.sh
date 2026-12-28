@@ -9,7 +9,7 @@
 #   scripts/ci/smoke.sh path/to/voice-changer
 #
 # Needs: pipewire, wireplumber, pipewire-pulse, pactl (pulseaudio-utils),
-# pw-cli, dbus-launch (dbus-x11 or dbus-daemon), python3 with numpy.
+# pw-cli, dbus-launch (dbus-x11 or dbus-daemon), Xvfb, python3 with numpy.
 set -euo pipefail
 APP="${1:?path to the voice-changer binary}"
 APP="$(readlink -f "$APP")"
@@ -23,11 +23,11 @@ export XDG_DATA_HOME="$OUT/data"
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
 chmod 700 "$XDG_RUNTIME_DIR"
 # Without a session bus PipeWire's realtime module and WirePlumber complain,
-# and on some images refuse to come up at all.
-if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
-    eval "$(dbus-launch --sh-syntax)"
-    export DBUS_SESSION_BUS_ADDRESS
-fi
+# and on some images refuse to come up at all. Always a private one, so that
+# a running desktop's tray and Voice Changer stay out of the test.
+bus="$(dbus-launch --sh-syntax)"
+eval "$bus"
+export DBUS_SESSION_BUS_ADDRESS
 
 PIDS=()
 cleanup() {
@@ -108,6 +108,28 @@ if [ "$restored" != "ci-microphone" ]; then
     exit 1
 fi
 echo "   default microphone after quit: $restored"
+
+# With a window but neither a tray host nor the shortcuts portal, the program
+# must still answer `voice-changer toggle`.
+echo "== command line control with neither tray host nor shortcuts portal"
+rm -f "$OUT/display" "$OUT/app-window.log"
+Xvfb -displayfd 3 -screen 0 1280x800x24 3> "$OUT/display" 2> "$OUT/xvfb.log" &
+PIDS+=($!)
+wait_for "Xvfb" test -s "$OUT/display"
+env -u WAYLAND_DISPLAY DISPLAY=":$(cat "$OUT/display")" ICED_BACKEND=tiny-skia \
+    "$APP" --input-wav synth --source-name vc_window --bypass > "$OUT/app-window.log" 2>&1 &
+app=$!
+PIDS+=("$app")
+wait_for "the missing-portal warning" grep -q "global shortcut unavailable" "$OUT/app-window.log"
+sleep 1 # time to drop the connection, if it is going to
+if [ "$("$APP" toggle)" != "on" ]; then
+    echo "FAIL: the running program does not answer 'voice-changer toggle'" >&2
+    exit 1
+fi
+"$APP" quit
+wait_for "the program's exit" sh -c "! kill -0 $app"
+wait "$app" || { echo "FAIL: the program did not quit cleanly" >&2; exit 1; }
+echo "   toggle and quit reached the program"
 
 echo "== judging the captures"
 python3 "$HERE/check-capture.py" "$OUT/robot.wav" "$OUT/bypass.wav"
